@@ -1,7 +1,19 @@
-[README.md](https://github.com/user-attachments/files/37003450/README.md)
 # Tether (`.tth`)
 
 **Tether** (`.tth`) is a lightweight, object-oriented scripting language built around reactive parent-child class hierarchies (`@belongsto`) that automatically sync state and counters upward.
+
+---
+
+## Try & Download
+
+* **Run Online (No Setup):** [Try Tether on OneCompiler](https://onecompiler.com)
+* **Download Raw Interpreter:** [tether.py on Pastebin](https://pastebin.com/raw/Ut5r5P5a)
+
+### Quick Terminal Install
+Download `tether.py` directly using `curl`:
+```bash
+curl -o tether.py https://pastebin.com/raw/Ut5r5P5a
+```
 
 ---
 
@@ -11,25 +23,23 @@
 * **Clean Block Syntax:** Explicit `end` block closers, `{brace}` function headers, and `<angle-bracket>` lists and matrices.
 * **Built-In Counters:** First-class `counteradd` fields with typed initialization (`.initial_point = 0: int`).
 * **Full Control Flow & Error Handling:** `r ... in <...>` loops (`break`, `continue`), `if`/`elif`/`else` with `and`/`or`/`not`, and `try`/`catch` blocks.
-* **Zero-Setup Runtime:** Runs on standard Python 3 with both a `.tth` file runner and an interactive `tth>` shell.
+* **Zero-Setup Runtime:** Runs on standard Python 3 with a strict `.tth` file runner and an interactive `tth>` shell.
 
 ---
 
 ## Getting Started
 
 ### Prerequisites
-* **Python 3.8+** (no external libraries required)
+* **Python 3.8+** (uses only Python's standard library)
 
 ### Running a `.tth` File
 Save your code in a file ending in `.tth` (for example, `hello.tth`) and run:
-
 ```bash
 python tether.py hello.tth
 ```
 
 ### Interactive Shell (REPL)
 Launch the live `tth>` prompt by running `tether.py` with no file argument:
-
 ```bash
 python tether.py
 ```
@@ -59,7 +69,6 @@ total = (count * 2) + 5
 
 ### 3. Lists & Matrices (`<...>`)
 Lists and nested matrices use angle brackets (`< >`) and zero-based indexing:
-
 ```text
 items = <10, 20, 30>
 items[0] = 99
@@ -74,7 +83,6 @@ matrix = <<1, 2>, <3, 4>>
 
 ### 4. Conditionals (`if` / `elif` / `else`)
 Supports `==`, `!=`, `<`, `>`, `<=`, `>=`, and logical `and`, `or`, `not`:
-
 ```text
 score = 85
 
@@ -89,7 +97,6 @@ end
 
 ### 5. Loops (`r ... in <...>`)
 Iterate over `<...>` sets or list variables using `r`, with full `continue` and `break` support:
-
 ```text
 r num in <1, 2, 3, 4, 5>:
     if num == 2:
@@ -104,7 +111,6 @@ end
 
 ### 6. Functions (`define {name, args}:`)
 Functions wrap their name and parameters inside `{ }`:
-
 ```text
 define {add_numbers, a, b}:
     result = a + b
@@ -116,17 +122,16 @@ show("Sum: ", sum)
 ```
 
 ### 7. Linked Classes & Synced Counters (`@belongsto`)
-Classes use hyphenated Pascal-case names. When a child class is decorated with `@belongsto <Parent-class>`, incrementing a counter in the child automatically increments the parent's counter too:
-
+When a child class is decorated with `@belongsto <ParentClass>`, incrementing a counter in the child automatically increments the parent's counter too:
 ```text
-class Team-score(self, start_num):
+class TeamScore(self, start_num):
     counteradd "points"
     points.initial_point = start_num: int
 end
 
-@belongsto <Team-score>
+@belongsto <TeamScore>
 class Player(self):
-    counteradd "player-points"
+    counteradd "player_points"
     player_points.initial_point = 0: int
 
     define {score_goal, self, amount}:
@@ -135,7 +140,7 @@ class Player(self):
     end
 end
 
-team = Team-score(0)
+team = TeamScore(0)
 p1 = Player()
 p1.score_goal(3)
 
@@ -144,7 +149,6 @@ show("Synced Team Score: ", team.points)  # Outputs: Synced Team Score: 3
 
 ### 8. Error Handling (`try` / `catch`)
 Safely catch runtime errors with an optional error variable:
-
 ```text
 try:
     risky = 10 / 0
@@ -155,11 +159,5 @@ end
 
 ---
 
-## Project Structure
-
-* `tether.py` — Complete lexer, recursive-descent parser, AST evaluator, and CLI/REPL runtime.
-* `README.md` — How to use tether.
-
 ## License
-
 MIT License — free to use, modify, and share.
