@@ -172,7 +172,6 @@ pyinstaller --onefile tether.py
 ---
 
 ### 10. Compiling `.tth` Files *(Experimental)*
---
 > **Note:** Compiling `.tth` files to standalone `.py` scripts is currently experimental and has limited support. For the most reliable experience—especially with complex class methods and counter scopes—run your `.tth` files directly using the standard interpreter.
 
 Tether includes an experimental `--compile` (`-c`) flag that translates `.tth` files into standalone Python scripts:
