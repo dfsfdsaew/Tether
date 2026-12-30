@@ -170,19 +170,22 @@ pyinstaller --onefile tether.py
 ```
 
 ---
-### 10. Compiling `.tth` Files
-Tether can either **interpret** `.tth` files directly or **compile** them into standalone Python (`.py`) files that run without `tether.py`:
+
+### 10. Compiling `.tth` Files *(Experimental)*
+> **Note:** Compiling `.tth` files to standalone `.py` scripts is currently experimental and has limited support. For the most reliable experience—especially with complex class methods and counter scopes—run your `.tth` files directly using the standard interpreter.
+
+Tether includes an experimental `--compile` (`-c`) flag that translates `.tth` files into standalone Python scripts:
 
 ```bash
-# Run directly (interpreted)
+# Recommended: Run directly (interpreted)
 python tether.py game.tth
 
-# Compile into a standalone Python file (creates game.py)
+# Experimental: Compile into a standalone Python file (creates game.py)
 python tether.py --compile game.tth
 python game.py
 ```
 
-When compiled, Tether translates your `@belongsto` relationships, counters, loops, and functions into self-contained Python code—meaning you can share the compiled `.py` file or bundle it into a native `.exe` with PyInstaller (`pyinstaller --onefile game.py`).
+When compiled, basic functions, loops, conditionals, and counters are translated into self-contained Python code that can be run without `tether.py` or bundled with PyInstaller.
 
 ---
 
