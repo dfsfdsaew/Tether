@@ -10,6 +10,7 @@ TOKEN_SPEC = [
     ('DEFINE',     r'\bdefine\b'),
     ('CLASS',      r'\bclass\b'),
     ('BELONGSTO',  r'\bbelongsto\b'),
+    ('SHARED',     r'\bshared\b'),
     ('COUNTERADD', r'\bcounteradd\b'),
     ('PASS',       r'\bpass\b'),
     ('END',        r'\bend\b'),
@@ -111,9 +112,12 @@ class Parser:
             parent = self.eat('ID')[1]; self.eat('RANGLE')
             return self.parse_class(parent)
         if k == 'CLASS': return self.parse_class(None)
-        if k == 'COUNTERADD':
+        if k in ('SHARED', 'COUNTERADD'):
+            is_shared = (k == 'SHARED')
+            if is_shared:
+                self.eat('SHARED')
             self.eat('COUNTERADD')
-            return ('counteradd', self.eat('STRING')[1].replace('-', '_'))
+            return ('counteradd', self.eat('STRING')[1].replace('-', '_'), is_shared)
         if k == 'SHOW':
             self.eat('SHOW'); self.eat('LPAREN')
             args = []
@@ -361,9 +365,23 @@ class Interpreter:
             else: self.functions[s[1]] = (s[2], s[3])
         elif k == 'return': raise ReturnSignal(self.eval_expr(s[1], env, inst))
         elif k == 'class':
-            self.classes[s[1]] = {'parent': s[2], 'params': s[3], 'body': s[4]}
+            self.classes[s[1]] = {
+                'parent': s[2],
+                'params': s[3],
+                'body': s[4],
+                'shared_counters': {}
+            }
         elif k == 'counteradd':
-            c = Counter(s[1], inst); inst.counters[s[1]] = c; env[s[1]] = c
+            cname, is_shared = s[1], (s[2] if len(s) > 2 else False)
+            if is_shared:
+                cls_shared = self.classes[inst.class_name]['shared_counters']
+                if cname not in cls_shared:
+                    cls_shared[cname] = Counter(cname, inst)
+                c = cls_shared[cname]
+            else:
+                c = Counter(cname, inst)
+            inst.counters[cname] = c
+            env[cname] = c
         elif k == 'set_prop':
             val, t = self.eval_expr(s[3], env, inst), env[s[1]]
             if isinstance(t, Counter) and s[2] == 'initial_point': t.value = val
@@ -405,7 +423,9 @@ class Interpreter:
         if k == 'index':
             return self.eval_expr(n[1], env, inst)[self.eval_expr(n[2], env, inst)]
         if k == 'get_prop':
-            return self.eval_expr(n[1], env, inst).get(n[2])
+            if n[1][0] == 'var' and n[1][1] in self.classes:
+                return self.classes[n[1][1]]['shared_counters'][n[2]]
+            return self.eval_expr(n[1], env, inst).get(n[2])    
         if k == 'not':
             return not self.eval_expr(n[1], env, inst)
         if k == 'logic':
