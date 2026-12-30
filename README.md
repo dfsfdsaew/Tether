@@ -7,12 +7,12 @@
 ## Try & Download
 
 * **Run Online (No Setup):** [Try Tether on OneCompiler](https://onecompiler.com)
-* **Download Raw Interpreter:** [tether.py on Pastebin](https://pastebin.com/raw/Ut5r5P5a)
+* **Download Raw Interpreter:** [tether.py on Pastebin](https://pastebin.com)
 
 ### Quick Terminal Install
 Download `tether.py` directly using `curl`:
 ```bash
-curl -o tether.py https://pastebin.com/raw/Ut5r5P5a
+curl -o tether.py https://pastebin.com
 ```
 
 ---
@@ -156,6 +156,33 @@ catch err:
     show("Caught error: ", err)
 end
 ```
+
+### 9. How Tether Runs & Compiles Code
+Tether is an **interpreted language** powered by a 3-stage pipeline inside `tether.py`—meaning you don't need a separate compilation step before running `.tth` files:
+1. **Tokenizing (`tokenize`):** Scans your `.tth` source file into keywords, numbers, strings, and symbols.
+2. **Parsing (`Parser`):** Builds an Abstract Syntax Tree (AST) and checks for syntax errors before execution begins.
+3. **Interpreting (`Interpreter`):** Walks the AST and executes your logic directly in memory.
+
+*(Optional)* If you want to **compile `tether.py` into a standalone executable** (`tether.exe` or a native binary) so others can run `.tth` files without installing Python, you can package it with PyInstaller:
+```bash
+pip install pyinstaller
+pyinstaller --onefile tether.py
+```
+
+---
+### 10. Compiling `.tth` Files
+Tether can either **interpret** `.tth` files directly or **compile** them into standalone Python (`.py`) files that run without `tether.py`:
+
+```bash
+# Run directly (interpreted)
+python tether.py game.tth
+
+# Compile into a standalone Python file (creates game.py)
+python tether.py --compile game.tth
+python game.py
+```
+
+When compiled, Tether translates your `@belongsto` relationships, counters, loops, and functions into self-contained Python code—meaning you can share the compiled `.py` file or bundle it into a native `.exe` with PyInstaller (`pyinstaller --onefile game.py`).
 
 ---
 
