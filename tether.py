@@ -482,6 +482,164 @@ class Interpreter:
                 self.run(body, lenv, inst)
             except ReturnSignal as ret:
                 return ret.value
+class Compiler:
+    def __init__(self):
+        self.lines = []
+        self.indent = 0
+        self.class_parents = {}
+
+    def emit(self, text):
+        self.lines.append("    " * self.indent + text)
+
+    def compile(self, stmts):
+        self.lines = [
+            "# Compiled from Tether (.tth) to Python",
+            "class _TetherCounter:",
+            "    def __init__(self, owner=None, val=0):",
+            "        self.owner, self.value = owner, val",
+            "    def add(self, amt):",
+            "        self.value += amt",
+            "        if self.owner and getattr(self.owner, '_parent', None):",
+            "            for c in self.owner._parent._counters.values(): c.add(amt)",
+            "    def __repr__(self): return str(self.value)",
+            "",
+            "def _tether_ask(prompt=''):",
+            "    ans = input(str(prompt))",
+            "    try: return int(ans)",
+            "    except ValueError:",
+            "        try: return float(ans)",
+            "        except ValueError: return ans",
+            "",
+            "_latest_instances = {}",
+            ""
+        ]
+        for s in stmts:
+            self.comp_stmt(s)
+        return "\n".join(self.lines)
+
+    def comp_stmt(self, s, in_class=False):
+        k = s[0]
+        if k == 'pass':
+            self.emit("pass")
+        elif k == 'break':
+            self.emit("break")
+        elif k == 'continue':
+            self.emit("continue")
+        elif k == 'return':
+            self.emit(f"return {self.comp_expr(s[1])}")
+        elif k == 'show':
+            args = ", ".join(f"str({self.comp_expr(a)})" for a in s[1])
+            self.emit(f"print(''.join([{args}]))" if args else "print()")
+        elif k == 'assign':
+            self.emit(f"{s[1]} = {self.comp_expr(s[2])}")
+        elif k == 'set_index':
+            self.emit(f"{self.comp_expr(s[1])}[{self.comp_expr(s[2])}] = {self.comp_expr(s[3])}")
+        elif k == 'inc_var':
+            t, amt = s[1], self.comp_expr(s[2])
+            self.emit(f"{t}.add({amt}) if isinstance({t}, _TetherCounter) else None")
+            self.emit(f"if not isinstance({t}, _TetherCounter): {t} += {amt}")
+        elif k == 'if_chain':
+            for i, (cond, body) in enumerate(s[1]):
+                kw = "if" if i == 0 else "elif"
+                self.emit(f"{kw} {self.comp_expr(cond)}:")
+                self.indent += 1
+                for b in body: self.comp_stmt(b, in_class)
+                if not body: self.emit("pass")
+                self.indent -= 1
+            if s[2]:
+                self.emit("else:")
+                self.indent += 1
+                for b in s[2]: self.comp_stmt(b, in_class)
+                self.indent -= 1
+        elif k == 'try_catch':
+            self.emit("try:")
+            self.indent += 1
+            for b in s[1]: self.comp_stmt(b, in_class)
+            if not s[1]: self.emit("pass")
+            self.indent -= 1
+            if s[2]:
+                self.emit(f"except Exception as _err:")
+                self.indent += 1
+                self.emit(f"{s[2]} = str(_err)")
+            else:
+                self.emit("except Exception:")
+                self.indent += 1
+            for b in s[3]: self.comp_stmt(b, in_class)
+            if not s[3]: self.emit("pass")
+            self.indent -= 1
+        elif k == 'repeat':
+            self.emit(f"for {s[1]} in {self.comp_expr(s[2])}:")
+            self.indent += 1
+            for b in s[3]: self.comp_stmt(b, in_class)
+            if not s[3]: self.emit("pass")
+            self.indent -= 1
+        elif k == 'define':
+            params = ", ".join(s[2])
+            self.emit(f"def {s[1]}({params}):")
+            self.indent += 1
+            for b in s[3]: self.comp_stmt(b, in_class=False)
+            if not s[3]: self.emit("pass")
+            self.indent -= 1
+        elif k == 'class':
+            name, parent, params, body = s[1], s[2], s[3], s[4]
+            self.class_parents[name] = parent
+            user_params = [p for p in params if p != 'self']
+            init_params = ", ".join(["self"] + user_params)
+            self.emit(f"class {name}:")
+            self.indent += 1
+            self.emit(f"def __init__({init_params}):")
+            self.indent += 1
+            self.emit(f"self._parent = _latest_instances.get({parent!r})")
+            self.emit("self._counters = {}")
+            self.emit(f"_latest_instances[{name!r}] = self")
+            for b in body:
+                if b[0] != 'define':
+                    self.comp_stmt(b, in_class=True)
+            self.indent -= 1
+            for b in body:
+                if b[0] == 'define':
+                    self.comp_stmt(b, in_class=True)
+            self.indent -= 1
+        elif k == 'counteradd':
+            cname = s[1]
+            self.emit(f"{cname} = _TetherCounter(self)")
+            self.emit(f"self.{cname} = {cname}")
+            self.emit(f"self._counters[{cname!r}] = {cname}")
+        elif k == 'set_prop':
+            obj, prop, val = s[1], s[2], self.comp_expr(s[3])
+            if prop == 'initial_point':
+                self.emit(f"if isinstance({obj}, _TetherCounter): {obj}.value = {val}")
+                self.emit(f"else: {obj}.{prop} = {val}")
+            else:
+                self.emit(f"{obj}.{prop} = {val}")
+        elif k == 'inc_prop':
+            obj, prop, amt = s[1], s[2], self.comp_expr(s[3])
+            self.emit(f"if isinstance({obj}.{prop}, _TetherCounter): {obj}.{prop}.add({amt})")
+            self.emit(f"else: {obj}.{prop} += {amt}")
+        elif k == 'expr':
+            self.emit(self.comp_expr(s[1]))
+
+def comp_expr(self, n):
+        k = n[0]
+        if k == 'lit': return repr(n[1])
+        if k == 'neg': return f"(-{self.comp_expr(n[1])})"
+        if k == 'list': return "[" + ", ".join(self.comp_expr(x) for x in n[1]) + "]"
+        if k == 'ask': return f"_tether_ask({self.comp_expr(n[1])})"
+        if k == 'var': return n[1]
+        if k == 'index': return f"{self.comp_expr(n[1])}[{self.comp_expr(n[2])}]"
+        if k == 'get_prop': return f"{self.comp_expr(n[1])}.{n[2]}"
+        if k == 'not': return f"(not {self.comp_expr(n[1])})"
+        if k == 'logic': return f"({self.comp_expr(n[2])} {n[1]} {self.comp_expr(n[3])})"
+        if k == 'cmp': return f"({self.comp_expr(n[2])} {n[1]} {self.comp_expr(n[3])})"
+        if k == 'binop': return f"({self.comp_expr(n[2])} {n[1]} {self.comp_expr(n[3])})"
+        if k == 'method_call':
+            obj, mname, args = self.comp_expr(n[1]), n[2], ", ".join(self.comp_expr(a) for a in n[3])
+            if mname == 'len': return f"len({obj})"
+            return f"{obj}.{mname}({args})"
+        if k == 'call':
+            args = ", ".join(self.comp_expr(a) for a in n[2])
+            return f"{n[1]}({args})"
+
 
 def start_repl():
     print("Tether v1.0 Interactive Shell (type 'exit' to quit)")
@@ -508,15 +666,26 @@ def start_repl():
             print(f"TetherError: {e}")
             buffer, depth = [], 0
 
-
 if __name__ == "__main__":
     if len(sys.argv) > 1:
-        filename = sys.argv[1]
-        if not filename.endswith(".tth"):
-            print(f"TetherError: Expected a '.tth' file, got '{filename}'")
-            sys.exit(1)
-        with open(filename, "r", encoding="utf-8") as f:
-            Interpreter().run(Parser(tokenize(f.read())).parse())
+        if sys.argv[1] in ("--compile", "-c"):
+            if len(sys.argv) < 3 or not sys.argv[2].endswith(".tth"):
+                print("TetherError: Usage: python tether.py --compile <file.tth>")
+                sys.exit(1)
+            src_file = sys.argv[2]
+            out_file = src_file[:-4] + ".py"
+            with open(src_file, "r", encoding="utf-8") as f:
+                ast = Parser(tokenize(f.read())).parse()
+            py_code = Compiler().compile(ast)
+            with open(out_file, "w", encoding="utf-8") as f:
+                f.write(py_code)
+            print(f"Compiled '{src_file}' -> '{out_file}'")
+        else:
+            filename = sys.argv[1]
+            if not filename.endswith(".tth"):
+                print(f"TetherError: Expected a '.tth' file, got '{filename}'")
+                sys.exit(1)
+            with open(filename, "r", encoding="utf-8") as f:
+                Interpreter().run(Parser(tokenize(f.read())).parse())
     else:
         start_repl()
-
